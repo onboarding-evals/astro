@@ -2,7 +2,9 @@
 set -euo pipefail
 
 source .buildkite/scripts/setup.sh
-source .buildkite/scripts/build.sh
+
+echo "--- :turborepo: Build packages"
+pnpm run build
 
 echo "--- :playwright: Install browsers"
 pnpm -C packages/astro exec playwright install --with-deps chrome firefox

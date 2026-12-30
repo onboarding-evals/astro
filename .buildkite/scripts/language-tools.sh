@@ -2,7 +2,9 @@
 set -euo pipefail
 
 source .buildkite/scripts/setup.sh
-source .buildkite/scripts/build.sh
+
+echo "--- :turborepo: Build packages"
+pnpm run build
 
 if [[ "$(uname -s)" != Linux ]]; then
   echo "+++ :vscode: Test language tools"

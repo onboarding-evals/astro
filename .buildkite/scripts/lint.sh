@@ -7,8 +7,7 @@ echo "+++ :biome: Biome"
 pnpm exec biome ci --formatter-enabled=false --enforce-assist=false
 
 echo "--- :turborepo: Build packages"
-# Knip needs the prebuild files, which are not in the Turbo cache.
-pnpm run build --force
+pnpm run build
 
 echo "+++ :eslint: Knip and ESLint"
 pnpm run lint:ci

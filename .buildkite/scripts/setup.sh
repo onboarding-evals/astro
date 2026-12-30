@@ -1,10 +1,21 @@
 #!/usr/bin/env bash
-# Source this file to put Node.js ($NODE_VERSION) and the repository's pnpm version on PATH and
-# install dependencies. Works on Linux, macOS and Windows (Git Bash) agents.
+# Source this file to move to a copy of the checkout at a short path, put Node.js ($NODE_VERSION)
+# and the repository's pnpm version on PATH, and install dependencies. Works on Linux, macOS and
+# Windows (Git Bash) agents.
 #
 # NODE_VERSION is either exact ("22.23.4") or a major ("24"), which resolves to its latest release.
 # Set SKIP_INSTALL=1 to stop before `pnpm install`.
 set -euo pipefail
+
+# The agent's checkout path is so long that files created by tests exceed OS path limits: 260
+# characters for Windows paths, about 104 for the Unix sockets that VS Code creates. On Windows, the
+# agent also checks out CRLF line endings, but test snapshots need LF.
+case "$(uname -s)" in
+  Linux | Darwin) work_dir="$HOME/astro" ;;
+  *) work_dir=/d/astro ;;
+esac
+git clone --quiet --config core.autocrlf=false . "$work_dir"
+cd "$work_dir"
 
 sha256() {
   if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d ' ' -f 1
@@ -30,11 +41,6 @@ if [[ "$node_file" == *.zip ]]; then
   unzip -q "$tools_dir/$node_file" -d "$tools_dir"
   node_dir="$tools_dir/${node_file%.zip}"
   export PATH="$node_dir:$PATH"
-
-  # The agent checks out with core.autocrlf=true. Test snapshots and the shared Turbo cache need LF.
-  git config core.autocrlf false
-  git read-tree --empty
-  git reset --hard --quiet
 else
   tar -xf "$tools_dir/$node_file" -C "$tools_dir"
   node_dir="$tools_dir/${node_file%.tar.*}"

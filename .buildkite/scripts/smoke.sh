@@ -18,7 +18,8 @@ find smoke/docs/src/content/docs -mindepth 1 -maxdepth 1 -type d ! -name en ! -n
 echo "--- :pnpm: Install dependencies"
 pnpm install --no-frozen-lockfile
 
-source .buildkite/scripts/build.sh
+echo "--- :turborepo: Build packages"
+pnpm run build
 
 echo "+++ :fire: Smoke tests"
 SKIP_OG=true PUBLIC_TWO_LANG=true pnpm run test:smoke

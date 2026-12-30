@@ -14,8 +14,6 @@ steps:
       source .buildkite/scripts/setup.sh
       echo "+++ :turborepo: Build packages"
       pnpm run build
-      tar -czf turbo-cache.tgz .turbo/cache
-    artifact_paths: turbo-cache.tgz
     agents: { queue: linux-large }
     env: { NODE_VERSION: "22.23.4" }
     timeout_in_minutes: 15
@@ -83,7 +81,8 @@ steps:
     depends_on: build
     command: |
       source .buildkite/scripts/setup.sh
-      source .buildkite/scripts/build.sh
+      echo "--- :turborepo: Build packages"
+      pnpm run build
       echo "+++ :astro: astro check"
       pnpm run test:check-examples
     agents: { queue: linux-large }

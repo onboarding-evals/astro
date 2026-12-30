@@ -21,7 +21,8 @@ if [[ "$suite" == integrations ]]; then
   deno --version
 fi
 
-source .buildkite/scripts/build.sh
+echo "--- :turborepo: Build packages"
+pnpm run build
 
 echo "+++ :test_tube: Test $suite"
 pnpm run "test:$suite"
