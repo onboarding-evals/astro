@@ -1,0 +1,112 @@
+# Runs the pull request checks from .github/workflows/{ci,check,semgrep,zizmor}.yml that need no credentials.
+
+env:
+  ASTRO_TELEMETRY_DISABLED: "true"
+  FORCE_COLOR: "true"
+  NODE_OPTIONS: "--max-old-space-size=6144"
+  # Print test output as it happens, so the log of a job that times out shows which test is stuck.
+  TURBO_LOG_ORDER: "stream"
+
+steps:
+  - label: ":turborepo: Build"
+    key: build
+    command: |
+      source .buildkite/scripts/setup.sh
+      echo "+++ :turborepo: Build packages"
+      pnpm run build
+      tar -czf turbo-cache.tgz .turbo/cache
+    artifact_paths: turbo-cache.tgz
+    agents: { queue: linux-large }
+    env: { NODE_VERSION: "22.23.4" }
+    timeout_in_minutes: 15
+
+  - label: ":eslint: Lint and type check"
+    key: lint
+    command: bash .buildkite/scripts/lint.sh
+    agents: { queue: linux-large }
+    env: { NODE_VERSION: "26.15.0" }
+    timeout_in_minutes: 20
+
+  - label: ":test_tube: {{matrix.suite}} ({{matrix.queue}}, Node {{matrix.node}})"
+    key: test
+    depends_on: build
+    command: bash .buildkite/scripts/test.sh {{matrix.suite}}
+    agents: { queue: "{{matrix.queue}}" }
+    env: { NODE_VERSION: "{{matrix.node}}" }
+    timeout_in_minutes: 60
+    matrix:
+      setup:
+        queue: [linux-large]
+        node: ["22.23.4", "24"]
+        suite: [astro, integrations]
+      adjustments:
+        - with: { queue: macos-15-medium, node: "24", suite: astro }
+        - with: { queue: macos-15-medium, node: "24", suite: integrations }
+        - with: { queue: windows-large, node: "24", suite: astro }
+        - with: { queue: windows-large, node: "24", suite: integrations }
+
+  - label: ":playwright: E2E ({{matrix}})"
+    key: e2e
+    depends_on: build
+    command: bash .buildkite/scripts/e2e.sh
+    agents: { queue: "{{matrix}}" }
+    env: { NODE_VERSION: "22.23.4" }
+    timeout_in_minutes: 45
+    matrix: [linux-large, windows-large]
+
+  - label: ":fire: Smoke ({{matrix}})"
+    key: smoke
+    depends_on: build
+    command: bash .buildkite/scripts/smoke.sh
+    agents: { queue: "{{matrix}}" }
+    env: { NODE_VERSION: "22.23.4" }
+    timeout_in_minutes: 30
+    matrix: [linux-large, windows-large]
+
+  - label: ":vscode: Language tools ({{matrix.queue}}, Node {{matrix.node}})"
+    key: language-tools
+    depends_on: build
+    command: bash .buildkite/scripts/language-tools.sh
+    agents: { queue: "{{matrix.queue}}" }
+    env: { NODE_VERSION: "{{matrix.node}}" }
+    timeout_in_minutes: 30
+    matrix:
+      setup:
+        queue: [linux-large]
+        node: ["22.23.4", "24.15.0"]
+      adjustments:
+        - with: { queue: macos-15-medium, node: "22.23.4" }
+        - with: { queue: windows-large, node: "22.23.4" }
+
+  - label: ":astro: astro check on examples"
+    key: check-examples
+    depends_on: build
+    command: |
+      source .buildkite/scripts/setup.sh
+      source .buildkite/scripts/build.sh
+      echo "+++ :astro: astro check"
+      pnpm run test:check-examples
+    agents: { queue: linux-large }
+    env: { NODE_VERSION: "26.15.0" }
+    timeout_in_minutes: 15
+
+  # Like the GitHub workflow, this reports findings but only fails if the scan itself fails.
+  - label: ":semgrep: Semgrep"
+    key: semgrep
+    # The checkout borrows Git objects from the mirror in /gitmirror.
+    command: >-
+      docker run --rm --volume "$$PWD:/src" --volume /gitmirror:/gitmirror:ro --workdir /src
+      semgrep/semgrep@sha256:fd7955367751400a1c38cda93a251b855bdf76fd11f6e14c3463b3b76f5ba2cc
+      semgrep scan --config=auto
+    agents: { queue: linux-medium }
+    timeout_in_minutes: 20
+
+  # Without a GitHub token, zizmor skips its online audits.
+  - label: ":github: zizmor"
+    key: zizmor
+    command: >-
+      docker run --rm --volume "$$PWD:/src:ro" --workdir /src
+      ghcr.io/zizmorcore/zizmor:1.33.1@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516
+      --min-severity=high --min-confidence=high .github/workflows/
+    agents: { queue: linux-small }
+    timeout_in_minutes: 10
