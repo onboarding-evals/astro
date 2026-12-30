@@ -45,6 +45,8 @@ steps:
 
   - label: ":playwright: E2E ({{matrix}})"
     key: e2e
+    # The slowest jobs start first.
+    priority: 1
     depends_on: build
     command: bash .buildkite/scripts/e2e.sh
     agents: { queue: "{{matrix}}" }

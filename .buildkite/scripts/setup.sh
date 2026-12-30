@@ -4,17 +4,21 @@
 # Windows (Git Bash) agents.
 #
 # NODE_VERSION is either exact ("22.23.4") or a major ("24"), which resolves to its latest release.
-# Set SKIP_INSTALL=1 to stop before `pnpm install`.
+# Set SKIP_INSTALL=1 to stop before `pnpm install`, or WINDOWS_CRLF=1 to check out CRLF line endings
+# on Windows instead of LF.
 set -euo pipefail
 
 # The agent's checkout path is so long that files created by tests exceed OS path limits: 260
-# characters for Windows paths, about 104 for the Unix sockets that VS Code creates. On Windows, the
-# agent also checks out CRLF line endings, but test snapshots need LF.
+# characters for Windows paths, about 104 for the Unix sockets that VS Code creates.
+autocrlf=false
 case "$(uname -s)" in
   Linux | Darwin) work_dir="$HOME/astro" ;;
-  *) work_dir=/d/astro ;;
+  *)
+    work_dir=/d/astro
+    if [[ -n "${WINDOWS_CRLF:-}" ]]; then autocrlf=true; fi
+    ;;
 esac
-git clone --quiet --config core.autocrlf=false . "$work_dir"
+git clone --quiet --config core.autocrlf="$autocrlf" . "$work_dir"
 cd "$work_dir"
 
 sha256() {

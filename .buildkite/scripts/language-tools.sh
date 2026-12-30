@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-source .buildkite/scripts/setup.sh
+# The language server tests expect CRLF fixtures on Windows.
+WINDOWS_CRLF=1 source .buildkite/scripts/setup.sh
 
 echo "--- :turborepo: Build packages"
 pnpm run build
